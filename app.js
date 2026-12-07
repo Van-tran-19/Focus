@@ -81,6 +81,7 @@ function playSessionDoneSound() {
 // --- State Management ---
 const defaultState = {
   player: { totalXp: 0, streak: 0, lastActiveDate: null },
+  settings: { focusMinutes: 60, breakMinutes: 10 },
   lastResetDate: getTodayStr(),
   goals: [],
   dailies: [],
@@ -101,6 +102,7 @@ function loadState() {
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       dailies: Array.isArray(parsed.dailies) ? parsed.dailies : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : []
+      settings: { ...defaultState.settings, ...(parsed.settings || {}) },
     };
   } catch {
     return structuredClone(defaultState);

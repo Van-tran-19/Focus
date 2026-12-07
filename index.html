@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Focus Quest</title>
+
+  <!-- PWA / iOS Config -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Player HUD -->
+    <header class="hud">
+      <div class="player-info">
+        <div class="level-badge" id="level-badge">LVL 1</div>
+        <div class="xp-wrapper">
+          <div class="xp-header">
+            <span class="app-title">Focus Quest</span>
+            <span id="xp-text">0 / 250 XP</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill xp-fill" id="xp-bar" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <div class="streak-badge" title="Daily Streak">
+          🔥 <span id="streak-count">0</span>d
+        </div>
+        <button class="btn-icon" id="export-btn" title="Export Backup (JSON)">⬇ Export</button>
+        <label class="btn-icon" for="import-input" title="Import Backup (JSON)">⬆ Import</label>
+        <input type="file" id="import-input" accept=".json" hidden />
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <main class="dashboard">
+      <!-- Left Column: Pomodoro Battle Arena -->
+      <section class="card timer-card">
+        <div class="mode-tabs">
+          <button class="mode-btn active" id="mode-focus">⚔️ Focus (60m)</button>
+          <button class="mode-btn" id="mode-break">🏕️ Rest (10m)</button>
+        </div>
+
+        <div class="timer-display" id="timer-display">60:00</div>
+        <div class="bar-track timer-track">
+          <div class="bar-fill timer-fill" id="timer-progress" style="width: 100%"></div>
+        </div>
+
+        <div class="boss-selector">
+          <label for="active-goal-select">Target Boss (Optional):</label>
+          <select id="active-goal-select">
+            <option value="">— Free Focus (No Boss) —</option>
+          </select>
+        </div>
+
+        <div class="timer-controls">
+          <button class="btn-primary" id="start-pause-btn">Start Session</button>
+          <button class="btn-secondary" id="reset-btn">Reset</button>
+          <button class="btn-ghost" id="finish-early-btn" title="Finish & Rate Now">✓ Log</button>
+        </div>
+
+        <div class="today-summary">
+          <div class="mini-stat">
+            <span class="mini-label">Today's Focus</span>
+            <strong id="today-hours">0.0h</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Avg Rating</span>
+            <strong id="today-rating">—</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Sessions</span>
+            <strong id="today-sessions">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Bosses & Daily Quests -->
+      <div class="side-column">
+        <!-- Goals (Bosses) -->
+        <section class="card">
+          <div class="card-header">
+            <h2>🐉 Active Bosses (Goals)</h2>
+            <button class="btn-small" id="toggle-goal-form">+ Add</button>
+          </div>
+
+          <form id="goal-form" class="inline-form hidden">
+            <input type="text" id="goal-title" placeholder="Goal name (e.g. Ship ML Project)" required />
+            <div class="form-row">
+              <input type="date" id="goal-deadline" required />
+              <input type="number" id="goal-hours" min="1" max="1000" placeholder="Target hrs" required />
+            </div>
+            <button type="submit" class="btn-primary full-width">Spawn Boss</button>
+          </form>
+
+          <div id="goals-list" class="item-list"></div>
+        </section>
+
+        <!-- Daily Quests -->
+        <section class="card">
+          <div class="card-header">
+            <h2>📜 Daily Quests</h2>
+            <span class="muted-text" id="dailies-progress">0 / 0</span>
+          </div>
+
+          <form id="daily-form" class="daily-add-row">
+            <input type="text" id="daily-title" placeholder="Add a daily habit (+25 XP)..." required />
+            <button type="submit" class="btn-small">+</button>
+          </form>
+
+          <div id="dailies-list" class="item-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Section: Analytics & Log -->
+    <section class="card stats-card">
+      <div class="card-header">
+        <h2>📊 Last 7 Days Performance</h2>
+        <span class="muted-text">Hours Worked vs. Productivity Rating (/10)</span>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="stats-chart"></canvas>
+      </div>
+
+      <div class="recent-sessions">
+        <h3>Recent Sessions</h3>
+        <div id="sessions-log" class="sessions-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Session Complete & Rating Modal -->
+  <div class="modal-overlay hidden" id="rating-modal">
+    <div class="modal">
+      <h2>⚔️ Session Complete!</h2>
+      <p class="modal-subtitle">
+        You earned <strong>+100 XP</strong>. Rate your focus honestly (1–10):
+      </p>
+
+      <div class="rating-grid" id="rating-grid"></div>
+
+      <div class="rank-preview">
+        Mission Rank: <span id="rank-badge" class="rank-badge rank-A">A</span>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-primary full-width" id="submit-rating-btn">Claim XP & Start 10m Rest</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

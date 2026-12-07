@@ -1,6 +1,4 @@
 const STORAGE_KEY = "focusQuestState_v1";
-const FOCUS_SECONDS = 60 * 60; // 60 minutes
-const BREAK_SECONDS = 10 * 60; // 10 minutes
 const XP_PER_LEVEL = 250;
 const XP_SESSION = 100;
 const XP_DAILY = 25;
@@ -99,10 +97,10 @@ function loadState() {
       ...structuredClone(defaultState),
       ...parsed,
       player: { ...defaultState.player, ...(parsed.player || {}) },
+      settings: { ...defaultState.settings, ...(parsed.settings || {}) },
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       dailies: Array.isArray(parsed.dailies) ? parsed.dailies : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : []
-      settings: { ...defaultState.settings, ...(parsed.settings || {}) },
     };
   } catch {
     return structuredClone(defaultState);
@@ -152,8 +150,8 @@ function addXp(amount) {
 
 // --- Timer State ---
 let timerMode = "focus"; // "focus" | "break"
-let totalDuration = FOCUS_SECONDS;
-let remainingSeconds = FOCUS_SECONDS;
+let totalDuration = 60 * 60;
+let remainingSeconds = 60 * 60;
 let timerInterval = null;
 let endTimeMs = null;
 let pendingSessionMinutes = 60;
@@ -171,6 +169,8 @@ const els = {
 
   modeFocus: document.getElementById("mode-focus"),
   modeBreak: document.getElementById("mode-break"),
+  focusMinutesInput: document.getElementById("focus-minutes-input"),
+  breakMinutesInput: document.getElementById("break-minutes-input"),
   timerDisplay: document.getElementById("timer-display"),
   timerProgress: document.getElementById("timer-progress"),
   activeGoalSelect: document.getElementById("active-goal-select"),
@@ -204,10 +204,28 @@ const els = {
 };
 
 // --- Timer Logic (Anti-drift avec Date.now()) ---
+function getFocusSeconds() {
+  return (state.settings?.focusMinutes || 60) * 60;
+}
+
+function getBreakSeconds() {
+  return (state.settings?.breakMinutes || 10) * 60;
+}
+
+function syncDurationUI() {
+  const f = state.settings.focusMinutes;
+  const b = state.settings.breakMinutes;
+  els.focusMinutesInput.value = f;
+  els.breakMinutesInput.value = b;
+  els.modeFocus.textContent = `⚔️ Focus (${f}m)`;
+  els.modeBreak.textContent = `🏕️ Rest (${b}m)`;
+  els.submitRatingBtn.textContent = `Claim XP & Start ${b}m Rest`;
+}
+
 function setMode(mode) {
   stopTimer();
   timerMode = mode;
-  totalDuration = mode === "focus" ? FOCUS_SECONDS : BREAK_SECONDS;
+  totalDuration = mode === "focus" ? getFocusSeconds() : getBreakSeconds();
   remainingSeconds = totalDuration;
 
   els.modeFocus.classList.toggle("active", mode === "focus");
@@ -267,7 +285,7 @@ function handleTimerComplete() {
   stopTimer();
   if (timerMode === "focus") {
     playSessionDoneSound();
-    pendingSessionMinutes = Math.round(FOCUS_SECONDS / 60);
+    pendingSessionMinutes = state.settings.focusMinutes;
     openRatingModal();
   } else {
     playQuestSound();
@@ -282,6 +300,19 @@ function finishEarly() {
   pendingSessionMinutes = elapsedMinutes;
   playSessionDoneSound();
   openRatingModal();
+}
+
+function handleDurationChange() {
+  const f = Math.max(1, Math.min(180, Number(els.focusMinutesInput.value) || 60));
+  const b = Math.max(1, Math.min(60, Number(els.breakMinutesInput.value) || 10));
+  state.settings.focusMinutes = f;
+  state.settings.breakMinutes = b;
+  saveState();
+  syncDurationUI();
+
+  if (!timerInterval) {
+    setMode(timerMode);
+  }
 }
 
 // --- Rating Modal ---
@@ -347,7 +378,6 @@ function submitSessionRating() {
   closeRatingModal();
   renderAll();
 
-  // Passe automatiquement en pause de 10 min et lance le timer
   setMode("break");
   startTimer();
 }
@@ -555,6 +585,8 @@ function renderAll() {
 // --- Event Listeners ---
 els.modeFocus.addEventListener("click", () => setMode("focus"));
 els.modeBreak.addEventListener("click", () => setMode("break"));
+els.focusMinutesInput.addEventListener("change", handleDurationChange);
+els.breakMinutesInput.addEventListener("change", handleDurationChange);
 els.startPauseBtn.addEventListener("click", () => (timerInterval ? stopTimer() : startTimer()));
 els.resetBtn.addEventListener("click", resetTimer);
 els.finishEarlyBtn.addEventListener("click", finishEarly);
@@ -666,11 +698,14 @@ els.importInput.addEventListener("change", (e) => {
         ...structuredClone(defaultState),
         ...imported,
         player: { ...defaultState.player, ...(imported.player || {}) },
+        settings: { ...defaultState.settings, ...(imported.settings || {}) },
         goals: Array.isArray(imported.goals) ? imported.goals : [],
         dailies: Array.isArray(imported.dailies) ? imported.dailies : [],
         sessions: Array.isArray(imported.sessions) ? imported.sessions : []
       };
       saveState();
+      syncDurationUI();
+      if (!timerInterval) setMode(timerMode);
       renderAll();
     } catch {
       alert("Invalid JSON backup file.");
@@ -683,7 +718,8 @@ els.importInput.addEventListener("change", (e) => {
 // --- Init ---
 checkMidnightReset();
 buildRatingGrid();
-updateTimerUI();
+syncDurationUI();
+setMode("focus");
 renderAll();
 setInterval(() => {
   checkMidnightReset();

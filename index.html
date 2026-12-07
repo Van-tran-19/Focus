@@ -51,6 +51,17 @@
           <button class="mode-btn" id="mode-break">🏕️ Rest (10m)</button>
         </div>
 
+        <div class="duration-settings">
+          <label>
+            Focus (min)
+            <input type="number" id="focus-minutes-input" min="1" max="180" value="60" />
+          </label>
+          <label>
+            Rest (min)
+            <input type="number" id="break-minutes-input" min="1" max="60" value="10" />
+          </label>
+        </div>
+
         <div class="timer-display" id="timer-display">60:00</div>
         <div class="bar-track timer-track">
           <div class="bar-fill timer-fill" id="timer-progress" style="width: 100%"></div>
